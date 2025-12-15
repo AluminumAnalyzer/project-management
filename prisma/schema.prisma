@@ -1,0 +1,602 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  MASTER
+  ADMIN
+  SALES
+  PRODUCTION
+  DESIGN
+  PURCHASING
+  ACCOUNTING
+  CONSTRUCTION
+  SALES_SUPPORT
+}
+
+enum Status {
+  ACTIVE
+  INACTIVE
+  PENDING
+  COMPLETED
+  CANCELLED
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  name      String
+  password  String
+  role      Role     @default(SALES)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  managedProjects            Project[]                @relation("ProjectManager")
+  createdProjects            Project[]                @relation("ProjectCreator")
+  createdContracts           Contract[]               @relation("ContractCreator")
+  uploadedContractFiles      ContractFile[]
+  createdBom                 Bom[]
+  createdProductTypes        ProductType[]
+  createdProductDrawings     ProductDrawing[]
+  createdMaterials           Material[]
+  createdMaterialCalculations MaterialCalculation[]
+  managedPurchaseOrders      PurchaseOrder[]          @relation("PurchaseOrderManager")
+  createdPurchaseOrders      PurchaseOrder[]          @relation("PurchaseOrderCreator")
+  uploadedPurchaseFiles      PurchaseFile[]
+  createdInventory           MaterialInventory[]
+  createdReleases            MaterialRelease[]
+  managedWorkOrders          WorkOrder[]              @relation("WorkOrderManager")
+  createdWorkOrders          WorkOrder[]              @relation("WorkOrderCreator")
+  managedProduction          ProductionRecord[]       @relation("ProductionManager")
+  createdProduction          ProductionRecord[]       @relation("ProductionCreator")
+  createdReports             ProductionReport[]
+  uploadedReportFiles        ProductionReportFile[]
+  createdPacking             ProductionPacking[]
+  uploadedPackingFiles       PackingFile[]
+  createdShipments           Shipment[]
+  createdAdditionalShipments AdditionalShipment[]
+  createdAsShipments         AsShipment[]
+  managedSiteSchedules       SiteSchedule[]           @relation("SiteScheduleManager")
+  createdSiteSchedules       SiteSchedule[]           @relation("SiteScheduleCreator")
+  uploadLogs                 UploadLog[]
+  updatedProgress            ProgressTracking[]
+
+  @@map("users")
+}
+
+model Project {
+  id                    String   @id @default(uuid())
+  projectCode           String   @unique @map("project_code")
+  clientName            String   @map("client_name")
+  constructionCompany   String?  @map("construction_company")
+  siteName              String   @map("site_name")
+  address               String?
+  managerId             String?  @map("manager_id")
+  status                Status   @default(ACTIVE)
+  notes                 String?
+  createdBy             String?  @map("created_by")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  manager               User?                  @relation("ProjectManager", fields: [managerId], references: [id])
+  creator               User?                  @relation("ProjectCreator", fields: [createdBy], references: [id])
+  contracts             Contract[]
+  productTypes          ProductType[]
+  materialCalculations  MaterialCalculation[]
+  purchaseOrders        PurchaseOrder[]
+  materialReleases      MaterialRelease[]
+  workOrders            WorkOrder[]
+  productionRecords     ProductionRecord[]
+  productionPacking     ProductionPacking[]
+  shipments             Shipment[]
+  additionalShipments   AdditionalShipment[]
+  asShipments           AsShipment[]
+  siteSchedules         SiteSchedule[]
+  progressTracking      ProgressTracking[]
+
+  @@map("projects")
+}
+
+model Contract {
+  id                  String   @id @default(uuid())
+  projectId           String   @map("project_id")
+  contractNumber      String   @unique @map("contract_number")
+  contractName        String   @map("contract_name")
+  contractAmount      Decimal  @map("contract_amount") @db.Decimal(15, 2)
+  contractDate        DateTime @map("contract_date") @db.Date
+  contractPeriodStart DateTime? @map("contract_period_start") @db.Date
+  contractPeriodEnd   DateTime? @map("contract_period_end") @db.Date
+  status              Status   @default(ACTIVE)
+  notes               String?
+  createdBy           String?  @map("created_by")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  project             Project        @relation(fields: [projectId], references: [id])
+  creator             User?          @relation("ContractCreator", fields: [createdBy], references: [id])
+  contractTypes       ContractType[]
+  contractFiles       ContractFile[]
+
+  @@map("contracts")
+}
+
+model ContractType {
+  id           String   @id @default(uuid())
+  contractId   String   @map("contract_id")
+  typeName     String   @map("type_name")
+  typeAmount   Decimal  @map("type_amount") @db.Decimal(15, 2)
+  typeQuantity Decimal  @map("type_quantity") @db.Decimal(15, 3)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  contract     Contract @relation(fields: [contractId], references: [id])
+
+  @@map("contract_types")
+}
+
+model ContractFile {
+  id         String   @id @default(uuid())
+  contractId String   @map("contract_id")
+  fileName   String   @map("file_name")
+  filePath   String   @map("file_path")
+  fileSize   Int?     @map("file_size")
+  uploadedBy String?  @map("uploaded_by")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  contract   Contract @relation(fields: [contractId], references: [id])
+  uploader   User?    @relation(fields: [uploadedBy], references: [id])
+
+  @@map("contract_files")
+}
+
+model Bom {
+  id             String   @id @default(uuid())
+  bomCode        String   @unique @map("bom_code")
+  itemCode       String   @map("item_code")
+  itemName       String   @map("item_name")
+  specification  String?
+  unit           String
+  quantity       Decimal  @db.Decimal(15, 3)
+  unitPrice      Decimal? @map("unit_price") @db.Decimal(15, 2)
+  drawingNumber  String?  @map("drawing_number")
+  notes          String?
+  createdBy      String?  @map("created_by")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  creator               User?                 @relation(fields: [createdBy], references: [id])
+  productTypes          ProductType[]
+  materialCalculations  MaterialCalculation[]
+  workOrders            WorkOrder[]
+
+  @@map("bom")
+}
+
+model ProductType {
+  id                String   @id @default(uuid())
+  projectId         String   @map("project_id")
+  typeCode          String   @map("type_code")
+  bomId             String?  @map("bom_id")
+  setQuantity       Decimal  @map("set_quantity") @db.Decimal(15, 3)
+  optionalMaterials Json?    @map("optional_materials")
+  frameColor        String?  @map("frame_color")
+  frameSize         String?  @map("frame_size")
+  glassType         String?  @map("glass_type")
+  glassThickness    String?  @map("glass_thickness")
+  glassColor        String?  @map("glass_color")
+  createdBy         String?  @map("created_by")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  project           Project          @relation(fields: [projectId], references: [id])
+  bom               Bom?             @relation(fields: [bomId], references: [id])
+  creator           User?            @relation(fields: [createdBy], references: [id])
+  productDrawings   ProductDrawing[]
+
+  @@map("product_types")
+}
+
+model ProductDrawing {
+  id            String   @id @default(uuid())
+  productTypeId String   @map("product_type_id")
+  drawingNumber String   @map("drawing_number")
+  drawingName   String   @map("drawing_name")
+  filePath      String   @map("file_path")
+  createdBy     String?  @map("created_by")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  productType   ProductType @relation(fields: [productTypeId], references: [id])
+  creator       User?       @relation(fields: [createdBy], references: [id])
+
+  @@map("product_drawings")
+}
+
+model Material {
+  id                   String   @id @default(uuid())
+  materialCode         String   @unique @map("material_code")
+  materialName         String   @map("material_name")
+  specification        String?
+  unit                 String
+  supplier             String?
+  unitPrice            Decimal? @map("unit_price") @db.Decimal(15, 2)
+  notes                String?
+  createdBy            String?  @map("created_by")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  creator              User?                  @relation(fields: [createdBy], references: [id])
+  materialCalculations MaterialCalculation[]
+  purchaseOrderItems   PurchaseOrderItem[]
+  inventory            MaterialInventory[]
+  releases             MaterialRelease[]
+  productionMaterials  ProductionMaterial[]
+
+  @@map("materials")
+}
+
+model MaterialCalculation {
+  id                 String   @id @default(uuid())
+  projectId          String   @map("project_id")
+  materialId         String   @map("material_id")
+  bomId              String?  @map("bom_id")
+  calculatedQuantity Decimal  @map("calculated_quantity") @db.Decimal(15, 3)
+  notes              String?
+  createdBy          String?  @map("created_by")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  project            Project  @relation(fields: [projectId], references: [id])
+  material           Material @relation(fields: [materialId], references: [id])
+  bom                Bom?     @relation(fields: [bomId], references: [id])
+  creator            User?    @relation(fields: [createdBy], references: [id])
+
+  @@map("material_calculations")
+}
+
+model PurchaseOrder {
+  id           String   @id @default(uuid())
+  projectId    String   @map("project_id")
+  poNumber     String   @unique @map("po_number")
+  supplier     String
+  orderDate    DateTime @map("order_date") @db.Date
+  deliveryDate DateTime @map("delivery_date") @db.Date
+  totalAmount  Decimal  @map("total_amount") @db.Decimal(15, 2)
+  status       Status   @default(PENDING)
+  managerId    String?  @map("manager_id")
+  notes        String?
+  createdBy    String?  @map("created_by")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  project        Project             @relation(fields: [projectId], references: [id])
+  manager        User?               @relation("PurchaseOrderManager", fields: [managerId], references: [id])
+  creator        User?               @relation("PurchaseOrderCreator", fields: [createdBy], references: [id])
+  items          PurchaseOrderItem[]
+  files          PurchaseFile[]
+  inventory      MaterialInventory[]
+
+  @@map("purchase_orders")
+}
+
+model PurchaseOrderItem {
+  id         String   @id @default(uuid())
+  poId       String   @map("po_id")
+  materialId String   @map("material_id")
+  quantity   Decimal  @db.Decimal(15, 3)
+  unitPrice  Decimal  @map("unit_price") @db.Decimal(15, 2)
+  totalPrice Decimal  @map("total_price") @db.Decimal(15, 2)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  purchaseOrder PurchaseOrder @relation(fields: [poId], references: [id])
+  material      Material      @relation(fields: [materialId], references: [id])
+
+  @@map("purchase_order_items")
+}
+
+model PurchaseFile {
+  id         String   @id @default(uuid())
+  poId       String   @map("po_id")
+  fileName   String   @map("file_name")
+  filePath   String   @map("file_path")
+  fileSize   Int?     @map("file_size")
+  uploadedBy String?  @map("uploaded_by")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  purchaseOrder PurchaseOrder @relation(fields: [poId], references: [id])
+  uploader      User?         @relation(fields: [uploadedBy], references: [id])
+
+  @@map("purchase_files")
+}
+
+model MaterialInventory {
+  id                String   @id @default(uuid())
+  poId              String   @map("po_id")
+  materialId        String   @map("material_id")
+  receivedDate      DateTime @map("received_date") @db.Date
+  receivedQuantity  Decimal  @map("received_quantity") @db.Decimal(15, 3)
+  status            String   @default("received")
+  inspectionResult  String?  @map("inspection_result")
+  notes             String?
+  createdBy         String?  @map("created_by")
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  purchaseOrder     PurchaseOrder @relation(fields: [poId], references: [id])
+  material          Material      @relation(fields: [materialId], references: [id])
+  creator           User?         @relation(fields: [createdBy], references: [id])
+
+  @@map("material_inventory")
+}
+
+model MaterialRelease {
+  id                 String   @id @default(uuid())
+  projectId          String   @map("project_id")
+  materialId         String   @map("material_id")
+  releaseDate        DateTime @map("release_date") @db.Date
+  releaseQuantity    Decimal  @map("release_quantity") @db.Decimal(15, 3)
+  destinationProcess String?  @map("destination_process")
+  notes              String?
+  createdBy          String?  @map("created_by")
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  project            Project  @relation(fields: [projectId], references: [id])
+  material           Material @relation(fields: [materialId], references: [id])
+  creator            User?    @relation(fields: [createdBy], references: [id])
+
+  @@map("material_releases")
+}
+
+model WorkOrder {
+  id              String   @id @default(uuid())
+  projectId       String   @map("project_id")
+  workOrderNumber String   @unique @map("work_order_number")
+  bomId           String?  @map("bom_id")
+  workName        String   @map("work_name")
+  quantity        Decimal  @db.Decimal(15, 3)
+  startDate       DateTime @map("start_date") @db.Date
+  endDate         DateTime? @map("end_date") @db.Date
+  managerId       String?  @map("manager_id")
+  status          Status   @default(PENDING)
+  createdBy       String?  @map("created_by")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  project         Project            @relation(fields: [projectId], references: [id])
+  bom             Bom?               @relation(fields: [bomId], references: [id])
+  manager         User?              @relation("WorkOrderManager", fields: [managerId], references: [id])
+  creator         User?              @relation("WorkOrderCreator", fields: [createdBy], references: [id])
+  productionRecords ProductionRecord[]
+
+  @@map("work_orders")
+}
+
+model ProductionRecord {
+  id                 String   @id @default(uuid())
+  projectId          String   @map("project_id")
+  workOrderId        String?  @map("work_order_id")
+  productCode        String   @map("product_code")
+  productionDate     DateTime @map("production_date") @db.Date
+  productionQuantity Decimal  @map("production_quantity") @db.Decimal(15, 3)
+  processName        String   @map("process_name")
+  managerId          String?  @map("manager_id")
+  workerCount        Int?     @map("worker_count")
+  status             Status   @default(COMPLETED)
+  notes              String?
+  createdBy          String?  @map("created_by")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  project            Project              @relation(fields: [projectId], references: [id])
+  workOrder          WorkOrder?           @relation(fields: [workOrderId], references: [id])
+  manager            User?                @relation("ProductionManager", fields: [managerId], references: [id])
+  creator            User?                @relation("ProductionCreator", fields: [createdBy], references: [id])
+  materials          ProductionMaterial[]
+  reports            ProductionReport[]
+
+  @@map("production_records")
+}
+
+model ProductionMaterial {
+  id                 String   @id @default(uuid())
+  productionRecordId String   @map("production_record_id")
+  materialId         String   @map("material_id")
+  usedQuantity       Decimal  @map("used_quantity") @db.Decimal(15, 3)
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  productionRecord   ProductionRecord @relation(fields: [productionRecordId], references: [id])
+  material           Material         @relation(fields: [materialId], references: [id])
+
+  @@map("production_materials")
+}
+
+model ProductionReport {
+  id                 String   @id @default(uuid())
+  productionRecordId String   @map("production_record_id")
+  reportNumber       String   @unique @map("report_number")
+  reportDate         DateTime @map("report_date") @db.Date
+  createdBy          String?  @map("created_by")
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  productionRecord   ProductionRecord       @relation(fields: [productionRecordId], references: [id])
+  creator            User?                  @relation(fields: [createdBy], references: [id])
+  files              ProductionReportFile[]
+
+  @@map("production_reports")
+}
+
+model ProductionReportFile {
+  id         String   @id @default(uuid())
+  reportId   String   @map("report_id")
+  fileName   String   @map("file_name")
+  filePath   String   @map("file_path")
+  fileSize   Int?     @map("file_size")
+  uploadedBy String?  @map("uploaded_by")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  report     ProductionReport @relation(fields: [reportId], references: [id])
+  uploader   User?            @relation(fields: [uploadedBy], references: [id])
+
+  @@map("production_report_files")
+}
+
+model ProductionPacking {
+  id                     String   @id @default(uuid())
+  projectId              String   @map("project_id")
+  productCode            String   @map("product_code")
+  orderInfo              String?  @map("order_info")
+  packingDate            DateTime @map("packing_date") @db.Date
+  packingQuantity        Decimal  @map("packing_quantity") @db.Decimal(15, 3)
+  verificationPhotoPath  String?  @map("verification_photo_path")
+  status                 Status   @default(COMPLETED)
+  createdBy              String?  @map("created_by")
+  createdAt              DateTime @default(now()) @map("created_at")
+  updatedAt              DateTime @updatedAt @map("updated_at")
+
+  project                Project      @relation(fields: [projectId], references: [id])
+  creator                User?        @relation(fields: [createdBy], references: [id])
+  files                  PackingFile[]
+
+  @@map("production_packing")
+}
+
+model PackingFile {
+  id         String   @id @default(uuid())
+  packingId  String   @map("packing_id")
+  fileName   String   @map("file_name")
+  filePath   String   @map("file_path")
+  fileSize   Int?     @map("file_size")
+  uploadedBy String?  @map("uploaded_by")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  packing    ProductionPacking @relation(fields: [packingId], references: [id])
+  uploader   User?             @relation(fields: [uploadedBy], references: [id])
+
+  @@map("packing_files")
+}
+
+model Shipment {
+  id                    String   @id @default(uuid())
+  projectId             String   @map("project_id")
+  shipmentNumber        String   @unique @map("shipment_number")
+  productCode           String   @map("product_code")
+  orderInfo             String?  @map("order_info")
+  shipmentDate          DateTime @map("shipment_date") @db.Date
+  shipmentQuantity      Decimal  @map("shipment_quantity") @db.Decimal(15, 3)
+  verificationPhotoPath String?  @map("verification_photo_path")
+  status                Status   @default(COMPLETED)
+  notes                 String?
+  createdBy             String?  @map("created_by")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  project               Project  @relation(fields: [projectId], references: [id])
+  creator               User?    @relation(fields: [createdBy], references: [id])
+
+  @@map("shipments")
+}
+
+model AdditionalShipment {
+  id                    String   @id @default(uuid())
+  projectId             String   @map("project_id")
+  shipmentNumber        String   @unique @map("shipment_number")
+  productCode           String   @map("product_code")
+  orderInfo             String?  @map("order_info")
+  shipmentDate          DateTime @map("shipment_date") @db.Date
+  shipmentQuantity      Decimal  @map("shipment_quantity") @db.Decimal(15, 3)
+  reason                String?
+  verificationPhotoPath String?  @map("verification_photo_path")
+  status                Status   @default(COMPLETED)
+  createdBy             String?  @map("created_by")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  project               Project  @relation(fields: [projectId], references: [id])
+  creator               User?    @relation(fields: [createdBy], references: [id])
+
+  @@map("additional_shipments")
+}
+
+model AsShipment {
+  id                    String   @id @default(uuid())
+  projectId             String   @map("project_id")
+  shipmentNumber        String   @unique @map("shipment_number")
+  productCode           String   @map("product_code")
+  orderInfo             String?  @map("order_info")
+  shipmentDate          DateTime @map("shipment_date") @db.Date
+  shipmentQuantity      Decimal  @map("shipment_quantity") @db.Decimal(15, 3)
+  asReason              String?  @map("as_reason")
+  verificationPhotoPath String?  @map("verification_photo_path")
+  status                Status   @default(COMPLETED)
+  createdBy             String?  @map("created_by")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  project               Project  @relation(fields: [projectId], references: [id])
+  creator               User?    @relation(fields: [createdBy], references: [id])
+
+  @@map("as_shipments")
+}
+
+model SiteSchedule {
+  id           String   @id @default(uuid())
+  projectId    String   @map("project_id")
+  siteCode     String   @map("site_code")
+  siteName     String   @map("site_name")
+  processName  String   @map("process_name")
+  startDate    DateTime @map("start_date") @db.Date
+  endDate      DateTime @map("end_date") @db.Date
+  progressRate Decimal  @default(0) @map("progress_rate") @db.Decimal(5, 2)
+  managerId    String?  @map("manager_id")
+  notes        String?
+  createdBy    String?  @map("created_by")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  project      Project  @relation(fields: [projectId], references: [id])
+  manager      User?    @relation("SiteScheduleManager", fields: [managerId], references: [id])
+  creator      User?    @relation("SiteScheduleCreator", fields: [createdBy], references: [id])
+
+  @@map("site_schedules")
+}
+
+model UploadLog {
+  id             String   @id @default(uuid())
+  userId         String?  @map("user_id")
+  module         String
+  fileName       String   @map("file_name")
+  fileSize       Int?     @map("file_size")
+  rowsProcessed  Int?     @map("rows_processed")
+  rowsSuccess    Int?     @map("rows_success")
+  rowsFailed     Int?     @map("rows_failed")
+  processingTime Int?     @map("processing_time")
+  status         String?
+  errorLog       Json?    @map("error_log")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  user           User?    @relation(fields: [userId], references: [id])
+
+  @@map("upload_logs")
+}
+
+model ProgressTracking {
+  id                String   @id @default(uuid())
+  projectId         String   @map("project_id")
+  progressType      String   @map("progress_type")
+  targetQuantity    Decimal? @map("target_quantity") @db.Decimal(15, 3)
+  completedQuantity Decimal  @default(0) @map("completed_quantity") @db.Decimal(15, 3)
+  progressRate      Decimal  @default(0) @map("progress_rate") @db.Decimal(5, 2)
+  status            Status   @default(ACTIVE)
+  notes             String?
+  updatedBy         String?  @map("updated_by")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  project           Project  @relation(fields: [projectId], references: [id])
+  updater           User?    @relation(fields: [updatedBy], references: [id])
+
+  @@map("progress_tracking")
+}
